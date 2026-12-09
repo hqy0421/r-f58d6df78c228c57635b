@@ -6,27 +6,50 @@ async function responseFor(fetcher, file) {
   return response;
 }
 
+function assertSize(bytes, artifact, kernelId) {
+  if (bytes.byteLength !== artifact.bytes) {
+    throw new Error('Wasm size disagrees with catalog for ' + kernelId + ' at ' + artifact.url);
+  }
+  return bytes;
+}
+
 export class AssetLibrary {
   constructor(fetcher = fetch, importer = url => import(url)) {
     this.fetcher = fetcher;
     this.importer = importer;
     this.calibrations = new Map();
     this.modules = new Map();
+    // Shared native artifacts are keyed by their local URL: two kernels may
+    // reference the same self-owned Wasm that exports both entry points.
+    this.binaries = new Map();
     this.bytesRead = 0;
+    this.downloads = new Map();
   }
 
-  async binary(kernel, trace) {
+  binary(kernel, trace) {
     const artifact = kernel.native;
     if (!artifact) throw new Error('No native artifact for ' + kernel.id);
-    return trace.measure('wasm-resource', async () => {
+    const key = artifact.url;
+    const shared = this.binaries.get(key);
+    if (shared) {
+      // The artifact was already requested (or is in flight) for another
+      // kernel; join that download instead of issuing a second request.
+      return trace.measure('wasm-reuse', () => shared, key)
+        .then(bytes => assertSize(bytes, artifact, kernel.id));
+    }
+    this.downloads.set(key, (this.downloads.get(key) ?? 0) + 1);
+    const job = trace.measure('wasm-resource', async () => {
       const response = await responseFor(this.fetcher, artifact);
       const bytes = await response.arrayBuffer();
-      if (bytes.byteLength !== artifact.bytes) {
-        throw new Error('Wasm size disagrees with catalog for ' + kernel.id);
-      }
+      assertSize(bytes, artifact, kernel.id);
       this.bytesRead += bytes.byteLength;
       return bytes;
-    }, artifact.url);
+    }, key);
+    this.binaries.set(key, job);
+    job.catch(() => {
+      if (this.binaries.get(key) === job) this.binaries.delete(key);
+    });
+    return job.then(bytes => assertSize(bytes, artifact, kernel.id));
   }
 
   calibration(kernel, trace) {
@@ -67,6 +90,8 @@ export class AssetLibrary {
     return {
       calibrationKeys: [...this.calibrations.keys()],
       compatibleUrls: [...this.modules.keys()],
+      binaryUrls: [...this.binaries.keys()],
+      downloads: Object.fromEntries(this.downloads),
       bytesRead: this.bytesRead
     };
   }

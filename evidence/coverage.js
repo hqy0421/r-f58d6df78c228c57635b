@@ -1,5 +1,6 @@
 const groups = {
   'wasm-resource': 'download',
+  'wasm-reuse': 'reuse',
   'calibration-resource': 'download',
   'calibration-reuse': 'reuse',
   'dynamic-import': 'download',
@@ -7,6 +8,7 @@ const groups = {
   'compiler-queue': 'wait',
   'await-binding': 'wait',
   'compile': 'compile',
+  'compile-reuse': 'reuse',
   'instantiate': 'bind',
   'compute': 'compute'
 };

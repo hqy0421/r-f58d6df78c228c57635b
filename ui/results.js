@@ -65,10 +65,16 @@ export function prepResult(plan, lookup, select) {
   const rows = decisions.map(decision => {
     const run = decision.run ? lookup(decision.run) : null;
     const outcome = run ? runButton(run, select) : decision.outcome ?? '—';
+    let decisionCell = decision.action;
+    if (decision.shared) {
+      const tag = node('span', 'shared Wasm', 'shared-tag');
+      tag.title = (decision.sharedUrls ?? []).join(', ');
+      decisionCell = node('span', [decision.action, tag]);
+    }
     return [
       decision.id,
       decision.state,
-      decision.action,
+      decisionCell,
       byteCount(decision.estimatedBytes),
       byteCount(decision.charge),
       byteCount(decision.remaining),
@@ -80,6 +86,7 @@ export function prepResult(plan, lookup, select) {
     facts([
       ['Budget', byteCount(plan.budget)],
       ['Remaining', byteCount(plan.remaining)],
+      ...(plan.sharedUrls?.length ? [['Shared Wasm artifacts', number(plan.sharedUrls.length) + ' (charged once)']] : []),
       ...(plan.outcomes ? [['Bindings ready', number(plan.prepared)], ['Failed', number(plan.failures)]] : [])
     ]),
     scrollTable(dataTable('Preparation decisions', ['Kernel', 'Start state', 'Decision', 'Estimate', 'Charge', 'Remaining', 'Result', 'Reason'], rows))

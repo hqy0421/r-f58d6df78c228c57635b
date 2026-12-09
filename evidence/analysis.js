@@ -3,12 +3,14 @@ import { summarizeResources } from './resources.js';
 
 const stageCaptions = {
   'wasm-resource': 'Download Wasm',
+  'wasm-reuse': 'Reuse shared Wasm artifact',
   'calibration-resource': 'Read calibration',
   'calibration-reuse': 'Reuse calibration',
   'dynamic-import': 'Load compatible module',
   'import-reuse': 'Reuse compatible module',
   'compiler-queue': 'Await compiler slot',
   'compile': 'Compile WebAssembly',
+  'compile-reuse': 'Reuse compiled Wasm',
   'instantiate': 'Instantiate WebAssembly',
   'await-binding': 'Join binding in progress',
   'compute': 'Compute window'
@@ -45,9 +47,9 @@ function partition(trace) {
     operation: []
   };
   for (const span of trace.phases) {
-    if (['wasm-resource', 'calibration-resource', 'calibration-reuse', 'dynamic-import', 'import-reuse'].includes(span.stage)) {
+    if (['wasm-resource', 'wasm-reuse', 'calibration-resource', 'calibration-reuse', 'dynamic-import', 'import-reuse'].includes(span.stage)) {
       groups.resources.push(span);
-    } else if (['compiler-queue', 'compile'].includes(span.stage)) {
+    } else if (['compiler-queue', 'compile', 'compile-reuse'].includes(span.stage)) {
       groups.compile.push(span);
     } else if (['instantiate', 'await-binding'].includes(span.stage)) {
       groups.binding.push(span);
