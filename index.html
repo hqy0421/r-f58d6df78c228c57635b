@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WasmColdstart</title>
+  <link rel="stylesheet" href="/ui/desk.css">
+</head>
+<body>
+  <header class="masthead">
+    <div>
+      <p class="section-label">Browser kernel bench</p>
+      <h1>WasmColdstart</h1>
+    </div>
+    <p id="browser-state" role="status">Loading build catalog…</p>
+  </header>
+  <main id="desk" hidden>
+    <div class="workspace">
+      <section class="panel input-panel" aria-labelledby="wave-title">
+        <h2 id="wave-title">Signal window</h2>
+        <form id="compute-form">
+          <div class="fields">
+            <label>Waveform
+              <select name="shape">
+                <option value="harmonic">Harmonic</option>
+                <option value="steps">Steps</option>
+                <option value="impulse">Impulse</option>
+                <option value="chirp">Chirp</option>
+              </select>
+            </label>
+            <label>Seed<input name="seed" type="number" min="0" max="2147483647" value="17" required></label>
+            <label>Samples<input name="points" type="number" min="1" max="524288" value="8192" required></label>
+            <label>Start<input name="start" type="number" min="0" value="0" required></label>
+            <label>End (exclusive)<input name="end" type="number" min="1" value="8192" required></label>
+            <label>Kernel<select name="kernel"></select></label>
+            <label>Engine
+              <select name="mode">
+                <option value="auto">Automatic</option>
+                <option value="immediate">Avoid compiler wait</option>
+                <option value="native">Native only</option>
+                <option value="compat">Compatible only</option>
+              </select>
+            </label>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary" id="compute">Compute</button>
+            <button type="button" id="compare">Compare engines</button>
+            <button type="button" id="release">Release binding</button>
+          </div>
+        </form>
+        <p id="wave-status" role="status" class="minor"></p>
+        <figure class="plot">
+          <canvas id="wave-plot" tabindex="0" role="img" aria-label="Paired raw waveform across the selected sample window"></canvas>
+          <figcaption>
+            <span class="plot-key"><i></i>Reference</span>
+            <span class="plot-key observed"><i></i>Observed</span>
+            <output id="sample-cursor">Move over the waveform to inspect samples.</output>
+          </figcaption>
+        </figure>
+        <div id="signal-summary" class="table-wrap"></div>
+      </section>
+      <section class="panel result-panel" aria-labelledby="result-title">
+        <h2 id="result-title">Operation result</h2>
+        <p id="activity" role="status" aria-live="polite">Select a signal window and compute.</p>
+        <div id="result"></div>
+        <details class="route-preview" open><summary>Next operation forecast</summary><div id="route-forecast"></div></details>
+      </section>
+    </div>
+    <div class="workspace secondary">
+      <section class="panel" aria-labelledby="prep-title">
+        <h2 id="prep-title">Prepare kernels</h2>
+        <form id="prep-form">
+          <fieldset>
+            <legend>Native kernels in request order</legend>
+            <div id="prep-kernels"></div>
+          </fieldset>
+          <div class="actions">
+            <label>Download budget (bytes)<input name="budget" type="number" min="0" max="10000000" value="800" required></label>
+            <button type="submit">Prepare</button>
+          </div>
+        </form>
+        <p id="lane-status" class="minor"></p>
+        <div id="prep-plan"></div>
+      </section>
+      <section class="panel" aria-labelledby="sweep-title">
+        <h2 id="sweep-title">Worksheet</h2>
+        <form id="worksheet-form">
+          <label>Name<input name="name" value="Wave sweep" maxlength="64" required></label>
+          <label>Windows
+            <textarea name="windows" rows="4" spellcheck="false" required></textarea>
+          </label>
+          <p class="minor">One row per window: label, kernel ID, start, end, optional engine.</p>
+          <div class="actions">
+            <button type="submit">Run worksheet</button>
+            <button type="button" id="reset-windows">Use current signal defaults</button>
+          </div>
+        </form>
+        <div id="worksheet"></div>
+      </section>
+    </div>
+    <section class="panel" aria-labelledby="experiment-title">
+      <h2 id="experiment-title">Repeated startup experiment</h2>
+      <form id="experiment-form">
+        <div class="fields experiment-fields">
+          <label>Repetitions<input name="runs" type="number" min="1" max="12" value="3" required></label>
+          <label>Order
+            <select name="order"><option value="alternating">Alternating</option><option value="blocked">Grouped by engine</option></select>
+          </label>
+          <label>Binding between runs
+            <select name="temperature"><option value="retain">Retain</option><option value="release">Release</option></select>
+          </label>
+        </div>
+        <button type="submit">Repeat native and compatible</button>
+      </form>
+      <div id="experiment"></div>
+    </section>
+    <section class="panel" aria-labelledby="evidence-title">
+      <div class="section-header">
+        <h2 id="evidence-title">Run evidence</h2>
+        <button type="button" id="download">Download session JSON</button>
+      </div>
+      <form id="filters" class="fields evidence-fields">
+        <label>Kernel<select name="kernel"><option value="">All</option></select></label>
+        <label>Engine<select name="route"><option value="">All</option><option>native</option><option>compat</option></select></label>
+        <label>Operation
+          <select name="operation"><option value="">All</option><option>execute</option><option>prepare</option><option>compare</option></select>
+        </label>
+        <label>Outcome<select name="outcome"><option value="">All</option><option>ok</option><option>failed</option></select></label>
+      </form>
+      <div id="history-summary"></div>
+      <div class="evidence-grid">
+        <div id="history" class="table-wrap"></div>
+        <article id="trace" aria-label="Selected trace"></article>
+      </div>
+    </section>
+    <details class="panel" id="resource-inventory"><summary>Page resource inventory</summary><div id="inventory"></div></details>
+    <details class="panel" id="browser-details">
+      <summary>Browser and build details</summary>
+      <div id="browser-facts"></div>
+    </details>
+  </main>
+  <script type="module" src="/ui/app.js"></script>
+</body>
+</html>
